@@ -89,9 +89,11 @@ Spreadsheets (CSV, TSV, XLSX, XLS, ODS) can be attached the same way, up to 20 M
 ## Desktop app
 
 ```sh
-scripts/build-desktop.sh    # builds dist/Ferro64.app (Tauri 2)
-open dist/Ferro64.app
+scripts/build-desktop.sh    # builds Ferro64.app (Tauri 2) and installs it in /Applications
+open -a Ferro64
 ```
+
+On Linux the same script builds `dist/ferro64-linux/` and adds **Ferro64** to your applications menu (`~/.local/share/applications/ferro64-desktop.desktop`), so you can launch it, pin it to the dock or taskbar, and never touch the terminal. Run it again after updating the code; `scripts/build-desktop.sh --uninstall` removes the menu entry. It needs WebKitGTK (`setup.sh --desktop` lists the packages for your distribution).
 
 The app is the same page in a native window, with a Dock icon, a native folder picker for Code projects, and links opening in your browser. It starts the Ferro64 server and stops it on quit (⌘Q), which also unloads the model. If a Ferro64 server is already running on the port (3042, or `PORT`), the app uses it instead of starting a second one, so two models never compete for memory. A server the app started also shuts down if the app is force-quit. The server inside the app still uses this folder's `data/`; rebuild the app after updating the code. `cargo run --release` and a browser keep working as before.
 

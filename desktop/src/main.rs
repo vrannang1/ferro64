@@ -33,18 +33,20 @@ fn ferro64_running(port: u16) -> bool {
     response.contains("\"app\":\"Ferro64\"")
 }
 
-/// The server binary: FERRO64_SERVER, next to this app (in the .app
-/// bundle), or the repository's release build.
+/// The server binary: FERRO64_SERVER, `ferro64-server` next to this app (in
+/// the .app bundle), or the repository's release build. Never plain `ferro64`
+/// beside the app: on a case-insensitive disk that is the app itself.
 fn server_binary() -> Option<PathBuf> {
     let mut candidates = Vec::new();
     if let Some(path) = std::env::var_os("FERRO64_SERVER") {
         candidates.push(PathBuf::from(path));
     }
     if let Some(dir) = std::env::current_exe().ok().and_then(|p| p.parent().map(PathBuf::from)) {
-        candidates.push(dir.join(if cfg!(windows) { "ferro64.exe" } else { "ferro64" }));
+        candidates.push(dir.join(if cfg!(windows) { "ferro64-server.exe" } else { "ferro64-server" }));
     }
     candidates.push(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(if cfg!(windows) { "../target/release/ferro64.exe" } else { "../target/release/ferro64" }));
-    candidates.into_iter().find(|p| p.is_file())
+    let me = std::env::current_exe().ok().and_then(|p| p.canonicalize().ok());
+    candidates.into_iter().find(|p| p.is_file() && p.canonicalize().ok() != me)
 }
 
 fn start_server(port: u16) -> Result<Option<Child>, String> {
