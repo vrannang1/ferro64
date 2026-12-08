@@ -348,7 +348,7 @@ async function loadModels() {
   const chats = chatModels();
   if (!chats.some((m) => m.id === state.model)) {
     // The strongest general model that is installed, in order of preference.
-    const preferred = ['qwen3.6:35b-a3b', 'gemma4:31b', 'qwen3.5:9b'];
+    const preferred = ['qwen4:35b-a3b', 'qwen3.6:35b-a3b', 'gemma4:31b', 'qwen3.5:9b'];
     state.model = (preferred.map((id) => chats.find((m) => m.id === id)).find(Boolean) || chats.find((m) => m.is_resident) || chats[0])?.id || null;
   }
   renderPicker();
@@ -963,7 +963,7 @@ async function loadGallery() {
 function fillAgentSelects() {
   const models = chatModels();
   // A strong Qwen drafts and writes the result; another maker reviews.
-  const defaults = {'agent-planner': ['qwen3.6:35b-a3b', 'gemma4:31b', 'qwen3.5:9b'], 'agent-reviewer': ['nemotron-3-nano:30b-a3b', 'gemma4:31b', 'qwen3.5:9b'], 'agent-synth': ['qwen3.6:35b-a3b', 'gemma4:31b', 'qwen3.5:9b']};
+  const defaults = {'agent-planner': ['qwen4:35b-a3b', 'qwen3.6:35b-a3b', 'gemma4:31b', 'qwen3.5:9b'], 'agent-reviewer': ['nemotron-3-nano:30b-a3b', 'gemma4:31b', 'qwen3.5:9b'], 'agent-synth': ['qwen4:35b-a3b', 'qwen3.6:35b-a3b', 'gemma4:31b', 'qwen3.5:9b']};
   for (const [id, preferred] of Object.entries(defaults)) {
     const select = $(id); const old = select.value;
     select.innerHTML = models.length ? models.map((m) => `<option value="${esc(m.id)}">${esc(m.name || shortModel(m.id))}</option>`).join('') : '<option value="">no chat models</option>';

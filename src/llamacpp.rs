@@ -551,7 +551,7 @@ impl LlamaCpp {
         let model = self.find(model_id)?;
         let info = gguf::read_cached(&model.path);
         if !info.as_ref().and_then(|info| info.chat_template.as_deref()).is_some_and(|t| t.contains("tool")) {
-            return Err(format!("'{model_id}' has no tool-calling chat template; choose Qwen3.6 or another tool-capable model"));
+            return Err(format!("'{model_id}' has no tool-calling chat template; choose Qwen4, Qwen3.6 or another tool-capable model"));
         }
         let start = Instant::now();
         let result = async {
@@ -899,7 +899,7 @@ fn discover_folder(folder: &Path) -> Vec<LocalModel> {
             .and_then(|name| name.to_str())
             .unwrap_or_default();
         let lower = stem.to_lowercase();
-        if is_auxiliary(&lower) {
+        if is_auxiliary(&lower) || crate::model_store::is_extra_shard(&format!("{stem}.gguf")) {
             continue;
         }
         let projector_name = format!("{lower}.mmproj.gguf");
@@ -1060,10 +1060,17 @@ fn chat_payload(
                 template.contains("reasoning_effort | lower == \"none\"")
             })
     });
-    let reasons = options.thinking || (!can_disable_effort && matches!(mode, Thinking::Always | Thinking::Effort));
+    // Qwen4 takes xhigh/high/low/off, defaults to high, and refuses an effort
+    // that conflicts with enable_thinking, so it gets its own mapping.
+    let qwen4 = info.and_then(|info| info.architecture.as_deref()) == Some("qwen4exp");
+    let reasons = options.thinking || (!qwen4 && !can_disable_effort && matches!(mode, Thinking::Always | Thinking::Effort));
     let mut kwargs = serde_json::json!({"enable_thinking": options.thinking});
+    if qwen4 {
+        if options.thinking && options.effort == Effort::Low {
+            kwargs["reasoning_effort"] = serde_json::Value::from("low");
+        }
     // These templates honor the explicit off level instead of enable_thinking.
-    if can_disable_effort && !options.thinking {
+    } else if can_disable_effort && !options.thinking {
         kwargs["reasoning_effort"] = serde_json::Value::from("none");
     } else if inkling || options.effort != Effort::Medium {
         kwargs["reasoning_effort"] = serde_json::Value::from(options.effort.as_str());
@@ -1177,6 +1184,27 @@ mod tests {
         let off = chat_payload("north", &[], ChatOptions::default(), Some(&cohere));
         assert_eq!(off["chat_template_kwargs"]["reasoning_effort"], "none");
         assert_eq!(off["max_tokens"], 4096);
+    }
+
+    #[test]
+    fn qwen4_gets_only_efforts_its_template_accepts() {
+        let info = gguf::GgufInfo {
+            architecture: Some("qwen4exp".into()),
+            chat_template: Some("{{ enable_thinking }} {{ reasoning_effort }}".into()),
+            ..Default::default()
+        };
+        // Off with a low effort used to send a pair the template rejects.
+        let off = chat_payload("qwen4", &[], ChatOptions { thinking: false, effort: Effort::Low, ..Default::default() }, Some(&info));
+        assert_eq!(off["chat_template_kwargs"]["enable_thinking"], false);
+        assert!(off["chat_template_kwargs"].get("reasoning_effort").is_none());
+        assert_eq!(off["max_tokens"], Effort::Low.max_tokens());
+        let low = chat_payload("qwen4", &[], ChatOptions { thinking: true, effort: Effort::Low, ..Default::default() }, Some(&info));
+        assert_eq!(low["chat_template_kwargs"]["reasoning_effort"], "low");
+        for effort in [Effort::Medium, Effort::High] {
+            let on = chat_payload("qwen4", &[], ChatOptions { thinking: true, effort, ..Default::default() }, Some(&info));
+            assert_eq!(on["chat_template_kwargs"]["enable_thinking"], true);
+            assert!(on["chat_template_kwargs"].get("reasoning_effort").is_none());
+        }
     }
 
     #[test]

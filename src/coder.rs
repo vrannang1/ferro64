@@ -1238,7 +1238,7 @@ impl Coder {
         self.active.lock().is_ok_and(|active| active.get(run_id).is_some_and(|entry| entry.1))
     }
 
-    /// The default coding model: Qwen3.6, then other tool-capable models.
+    /// The default coding model: Qwen4, then Qwen3.6, then other tool-capable models.
     pub async fn choose_model(&self, requested: Option<&str>) -> Result<String, String> {
         if let Some(id) = requested.filter(|id| crate::hosted::is_hosted(id)) {
             return if crate::hosted::available(id) { Ok(id.to_string()) } else { Err(format!("'{id}' is not set up. Check its key and model in the API models tab.")) };
@@ -1248,12 +1248,12 @@ impl Coder {
         if let Some(id) = requested {
             return chat.iter().find(|m| m.id == id).map(|m| m.id.clone()).ok_or_else(|| format!("'{id}' is not an installed chat model"));
         }
-        ["qwen3.6:35b-a3b", "inkling-2-mini:26b", "devstral-small-2:24b", "qwen3.5:9b"]
+        ["qwen4:35b-a3b", "qwen3.6:35b-a3b", "inkling-2-mini:26b", "devstral-small-2:24b", "qwen3.5:9b"]
             .iter()
             .find_map(|id| chat.iter().find(|m| m.id == *id))
             .or_else(|| chat.first())
             .map(|m| m.id.clone())
-            .ok_or_else(|| "No chat model is installed. Download Qwen3.6 in Settings → Models.".to_string())
+            .ok_or_else(|| "No chat model is installed. Download Qwen4 or Qwen3.6 in Settings → Models.".to_string())
     }
 
     /// Runs a task to completion, sending progress to `events`. Closing the

@@ -50,12 +50,12 @@ function renderCodeProjects() {
 
 function renderCodeModels() {
   const models = [...chatModels(), ...(typeof hostedModels === 'function' ? hostedModels() : [])];
-  const preferred = ['qwen3.6:35b-a3b', 'inkling-2-mini:26b', 'devstral-small-2:24b', 'qwen3.5:9b'];
+  const preferred = ['qwen4:35b-a3b', 'qwen3.6:35b-a3b', 'inkling-2-mini:26b', 'devstral-small-2:24b', 'qwen3.5:9b'];
   // In order of preference, not the list's alphabetical order.
   if (!models.some((m) => m.id === code.model)) code.model = (preferred.map((id) => models.find((m) => m.id === id)).find(Boolean) || models[0])?.id || '';
   models.sort((a, b) => (preferred.indexOf(b.id) >= 0) - (preferred.indexOf(a.id) >= 0) || (a.name || a.id).localeCompare(b.name || b.id));
   $('code-model').innerHTML = models.length
-    ? models.map((m) => `<option value="${esc(m.id)}"${m.id === code.model ? ' selected' : ''}>${esc(m.name || shortModel(m.id))}${m.id === 'qwen3.6:35b-a3b' ? ' · coding' : ''}</option>`).join('')
+    ? models.map((m) => `<option value="${esc(m.id)}"${m.id === code.model ? ' selected' : ''}>${esc(m.name || shortModel(m.id))}${m.id === preferred.find((id) => models.some((x) => x.id === id)) ? ' · coding' : ''}</option>`).join('')
     : '<option value="">no chat models</option>';
   $('code-thinking').setAttribute('aria-checked', String(code.thinking));
 }

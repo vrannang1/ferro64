@@ -110,13 +110,13 @@ impl AgentHarness {
         // Defaults chosen by testing: Qwen3.5 drafts and writes the result, and
         // Nemotron (another maker) reviews; it caught errors without adding new ones.
         // On smaller machines: Qwen3.5 9B does all three.
-        let planner = choose_model(&models, req.planner_model.as_deref(), &["qwen3.6:35b-a3b", "gemma4:31b", "qwen3.5:9b"])?;
+        let planner = choose_model(&models, req.planner_model.as_deref(), &["qwen4:35b-a3b", "qwen3.6:35b-a3b", "gemma4:31b", "qwen3.5:9b"])?;
         let reviewer = choose_model(
             &models,
             req.reviewer_model.as_deref(),
             &["nemotron-3-nano:30b-a3b", "gemma4:31b", "qwen3.5:9b"],
         )?;
-        let synthesizer = choose_model(&models, req.synthesizer_model.as_deref(), &["qwen3.6:35b-a3b", "gemma4:31b", "qwen3.5:9b"])?;
+        let synthesizer = choose_model(&models, req.synthesizer_model.as_deref(), &["qwen4:35b-a3b", "qwen3.6:35b-a3b", "gemma4:31b", "qwen3.5:9b"])?;
 
         let stages = [
             ("Planner", planner, "Develop a useful first draft of the requested deliverable. Identify requirements, constraints, and important assumptions. Produce substantive work toward the objective."),

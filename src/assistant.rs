@@ -643,7 +643,7 @@ impl Assistant {
                 .map(|m| m.id.clone())
                 .ok_or_else(|| format!("'{id}' is not an installed chat model. Pick another in the job's settings."));
         }
-        ["qwen3.6:35b-a3b", "inkling-2-mini:26b", "devstral-small-2:24b", "gemma4:31b", "qwen3.5:9b"]
+        ["qwen4:35b-a3b", "qwen3.6:35b-a3b", "inkling-2-mini:26b", "devstral-small-2:24b", "gemma4:31b", "qwen3.5:9b"]
             .iter()
             .find_map(|id| chat.iter().find(|m| m.id == *id))
             .or_else(|| chat.first())

@@ -40,6 +40,9 @@ pub struct CatalogEntry {
     pub folder: &'static str,
     /// Local name for the second file when it is not a vision projector.
     pub extra_name: Option<&'static str>,
+    /// Further shards of a split GGUF (`model` is shard 1). llama.cpp loads
+    /// them from beside shard 1; each keeps its published file name.
+    pub parts: &'static [FileSpec],
 }
 
 impl CatalogEntry {
@@ -53,7 +56,11 @@ impl CatalogEntry {
         format!("https://huggingface.co/{}", self.repo)
     }
     pub fn local_model(&self) -> &'static str {
-        self.model.remote.rsplit('/').next().unwrap_or(self.model.remote)
+        local_name(&self.model)
+    }
+    /// The weights files: shard 1, then any further shards.
+    fn model_files(&self) -> impl Iterator<Item = &FileSpec> {
+        std::iter::once(&self.model).chain(self.parts.iter())
     }
     pub fn local_projector(&self) -> Option<String> {
         if let Some(name) = self.extra_name {
@@ -68,8 +75,23 @@ impl CatalogEntry {
         self.kind == "image"
     }
     fn total_bytes(&self) -> u64 {
-        self.model.bytes + self.projector.map_or(0, |p| p.bytes)
+        self.model_files().map(|f| f.bytes).sum::<u64>() + self.projector.map_or(0, |p| p.bytes)
     }
+}
+
+fn local_name(file: &FileSpec) -> &'static str {
+    file.remote.rsplit('/').next().unwrap_or(file.remote)
+}
+
+/// True for shard 2 and later of a split GGUF (`name-00002-of-00003.gguf`):
+/// llama.cpp reads those through shard 1, so they are not models of their own.
+pub fn is_extra_shard(filename: &str) -> bool {
+    let lower = filename.to_ascii_lowercase();
+    let stem = lower.strip_suffix(".gguf").unwrap_or(&lower);
+    let Some((left, total)) = stem.rsplit_once("-of-") else { return false };
+    let Some((_, index)) = left.rsplit_once('-') else { return false };
+    let digits = |s: &str| s.len() == 5 && s.bytes().all(|b| b.is_ascii_digit());
+    digits(index) && digits(total) && index != "00001"
 }
 
 /// Memory while running: an image model also loads its prompt readers and
@@ -97,8 +119,8 @@ pub fn recommended(hw: &crate::hardware::Hardware) -> Value {
         // The 9B model fits an ordinary 16 GB laptop. Offer the coding
         // specialists as the recommendation when the hardware fits them.
         "chat": pick(&["qwen3.5:9b"]),
-        "code": pick(&["inkling-2-mini:26b", "devstral-small-2:24b", "qwen3.5:9b"]),
-        "agents": pick(&["qwen3.5:9b"]),
+        "code": pick(&["qwen4:35b-a3b", "inkling-2-mini:26b", "devstral-small-2:24b", "qwen3.5:9b"]),
+        "agents": pick(&["qwen4:35b-a3b", "qwen3.5:9b"]),
         "reviewer": pick(&["qwen3.5:9b"]),
         "images": pick(&["image:z-image-turbo", "image:flux2-klein-4b"]),
         "edits": pick(&["image:flux2-klein-4b"]),
@@ -125,6 +147,7 @@ pub const CATALOG: &[CatalogEntry] = &[
         listed: false,
         folder: "",
         extra_name: None,
+        parts: &[],
     },
     CatalogEntry {
         id: "qwen3.5:9b",
@@ -145,6 +168,7 @@ pub const CATALOG: &[CatalogEntry] = &[
         listed: false,
         folder: "",
         extra_name: None,
+        parts: &[],
     },
     CatalogEntry {
         id: "gemma4:e4b",
@@ -165,6 +189,7 @@ pub const CATALOG: &[CatalogEntry] = &[
         listed: false,
         folder: "",
         extra_name: None,
+        parts: &[],
     },
     CatalogEntry {
         id: "inkling-2-mini:26b",
@@ -181,6 +206,7 @@ pub const CATALOG: &[CatalogEntry] = &[
         listed: false,
         folder: "",
         extra_name: None,
+        parts: &[],
     },
     CatalogEntry {
         id: "devstral-small-2:24b",
@@ -197,6 +223,32 @@ pub const CATALOG: &[CatalogEntry] = &[
         listed: false,
         folder: "",
         extra_name: None,
+        parts: &[],
+    },
+    CatalogEntry {
+        id: "qwen4:35b-a3b",
+        name: "Qwen4 35B-A3B",
+        role: "The newest Qwen, for coding, agents and long multi-step work: 3B active of 56B, reads images, 1M context; the best coder here",
+        kind: "vision",
+        repo: "unsloth/Qwen4-35B-A3B-GGUF",
+        model: FileSpec {
+            remote: "UD-Q4_K_M/Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf",
+            sha256: "d37d19099ff3c2eebc58c0bea9e0919fb4a1a4697d61e6081660762489b5f433",
+            bytes: 23_664_328_800,
+        },
+        projector: Some(FileSpec {
+            remote: "mmproj-F16.gguf",
+            sha256: "3805de49141d2695d7d399ec67766b9f9d9b5f7b00050c1f3e78b3793be77ac6",
+            bytes: 899_283_200,
+        }),
+        listed: false,
+        folder: "",
+        extra_name: None,
+        parts: &[FileSpec {
+            remote: "UD-Q4_K_M/Qwen4-35B-A3B-UD-Q4_K_M-00002-of-00002.gguf",
+            sha256: "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4",
+            bytes: 11_520_258_240,
+        }],
     },
     CatalogEntry {
         id: "qwen3.6:35b-a3b",
@@ -217,6 +269,7 @@ pub const CATALOG: &[CatalogEntry] = &[
         listed: false,
         folder: "",
         extra_name: None,
+        parts: &[],
     },
     CatalogEntry {
         id: "gemma4:31b",
@@ -237,6 +290,7 @@ pub const CATALOG: &[CatalogEntry] = &[
         listed: false,
         folder: "",
         extra_name: None,
+        parts: &[],
     },
     CatalogEntry {
         id: "qwen3-embedding:0.6b",
@@ -253,6 +307,7 @@ pub const CATALOG: &[CatalogEntry] = &[
         listed: false,
         folder: "",
         extra_name: None,
+        parts: &[],
     },
     CatalogEntry {
         id: "nemotron-3-nano:30b-a3b",
@@ -269,6 +324,7 @@ pub const CATALOG: &[CatalogEntry] = &[
         listed: false,
         folder: "",
         extra_name: None,
+        parts: &[],
     },
     CatalogEntry {
         id: "image:flux2-klein-4b",
@@ -290,6 +346,7 @@ pub const CATALOG: &[CatalogEntry] = &[
         listed: false,
         folder: "image",
         extra_name: Some("flux2-vae.safetensors"),
+        parts: &[],
     },
     CatalogEntry {
         id: "image:z-image-turbo",
@@ -311,6 +368,7 @@ pub const CATALOG: &[CatalogEntry] = &[
         listed: false,
         folder: "image",
         extra_name: Some("ae.safetensors"),
+        parts: &[],
     },
     // Image models with no Qwen inside: their prompts are read by Google's
     // T5 and OpenAI's CLIP, for teams that cannot use Chinese-made models.
@@ -334,6 +392,7 @@ pub const CATALOG: &[CatalogEntry] = &[
         listed: false,
         folder: "image",
         extra_name: Some("ae.safetensors"),
+        parts: &[],
     },
     CatalogEntry {
         id: "image:sd3.5-large-turbo",
@@ -351,6 +410,7 @@ pub const CATALOG: &[CatalogEntry] = &[
         listed: false,
         folder: "image",
         extra_name: None,
+        parts: &[],
     },
     CatalogEntry {
         id: "image:sdxl",
@@ -372,6 +432,7 @@ pub const CATALOG: &[CatalogEntry] = &[
         listed: false,
         folder: "image",
         extra_name: Some("sdxl_vae.safetensors"),
+        parts: &[],
     },
     // Prompt readers for the models above.
     CatalogEntry {
@@ -389,6 +450,7 @@ pub const CATALOG: &[CatalogEntry] = &[
         listed: false,
         folder: "image",
         extra_name: None,
+        parts: &[],
     },
     CatalogEntry {
         id: "image:clip-g",
@@ -405,6 +467,7 @@ pub const CATALOG: &[CatalogEntry] = &[
         listed: false,
         folder: "image",
         extra_name: None,
+        parts: &[],
     },
     CatalogEntry {
         id: "image:t5xxl",
@@ -421,6 +484,7 @@ pub const CATALOG: &[CatalogEntry] = &[
         listed: false,
         folder: "image",
         extra_name: None,
+        parts: &[],
     },
 ];
 
@@ -477,7 +541,7 @@ impl ModelStore {
 
     fn installed(&self, entry: &CatalogEntry) -> bool {
         let dir = self.directory.join(entry.folder);
-        valid_file(&dir.join(entry.local_model()), entry.model.bytes)
+        entry.model_files().all(|file| valid_file(&dir.join(local_name(file)), file.bytes))
             && match (entry.projector, entry.local_projector()) {
                 (Some(file), Some(name)) => valid_file(&dir.join(name), file.bytes),
                 _ => true,
@@ -526,7 +590,7 @@ impl ModelStore {
             return Err("Wait for the download to finish before removing it".to_string());
         }
         let dir = self.directory.join(entry.folder);
-        let mut names = vec![entry.local_model().to_string()];
+        let mut names: Vec<String> = entry.model_files().map(|file| local_name(file).to_string()).collect();
         names.extend(entry.local_projector());
         let mut removed = Vec::new();
         for name in names {
@@ -582,6 +646,7 @@ impl ModelStore {
                     .and_then(|ext| ext.to_str())
                     .is_some_and(|ext| ext.eq_ignore_ascii_case("gguf"))
                     && !name.to_ascii_lowercase().contains("mmproj")
+                    && !is_extra_shard(&name)
                     && valid_gguf(&path)
                 {
                     files.push(json!({"filename": name, "path": path, "size_bytes": entry.metadata().ok().map(|metadata| metadata.len())}));
@@ -637,7 +702,7 @@ impl ModelStore {
 
     async fn download_entry(&self, entry: &CatalogEntry) -> Result<u64, String> {
         let total = entry.total_bytes();
-        let mut files = vec![(entry.model, entry.local_model().to_string())];
+        let mut files: Vec<(FileSpec, String)> = entry.model_files().map(|file| (*file, local_name(file).to_string())).collect();
         if let (Some(projector), Some(name)) = (entry.projector, entry.local_projector()) {
             files.push((projector, name));
         }
@@ -806,6 +871,23 @@ fn valid_gguf(path: &Path) -> bool {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn later_shards_of_a_split_gguf_are_not_models() {
+        assert!(is_extra_shard("Qwen4-35B-A3B-UD-Q4_K_M-00002-of-00002.gguf"));
+        assert!(!is_extra_shard("Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf"));
+        assert!(!is_extra_shard("Qwen3.6-35B-A3B-UD-Q4_K_M.gguf"));
+        assert!(!is_extra_shard("model-2-of-3.gguf"));
+    }
+
+    #[test]
+    fn split_models_count_every_shard() {
+        let qwen4 = catalog_entry("qwen4:35b-a3b").unwrap();
+        assert_eq!(qwen4.local_model(), "Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf");
+        assert_eq!(qwen4.total_bytes(), 23_664_328_800 + 11_520_258_240 + 899_283_200);
+        assert_eq!(qwen4.local_projector().as_deref(), Some("Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.mmproj.gguf"));
+        assert_eq!(catalog_id_for_file("Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf"), Some("qwen4:35b-a3b"));
+    }
+
     use super::*;
     use tokio::io::AsyncReadExt;
 

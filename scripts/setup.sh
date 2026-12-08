@@ -3,7 +3,7 @@
 #
 #   ./scripts/setup.sh              Rust, the engines, the app, and what fits this machine
 #   ./scripts/setup.sh --video      also the video engine (Mac with 32 GB+, needs Xcode)
-#   ./scripts/setup.sh --desktop    also the desktop app (macOS: dist/Ferro64.app)
+#   ./scripts/setup.sh --desktop    also the desktop app (macOS: dist/Ferro64.app; Linux: applications menu)
 # Windows: scripts\setup.ps1 does the same.
 #
 # Installs what is missing:
@@ -15,7 +15,7 @@
 # Override the pinned engine versions with LLAMA_TAG / SD_TAG.
 set -euo pipefail
 
-LLAMA_TAG="${LLAMA_TAG:-b12623}"
+LLAMA_TAG="${LLAMA_TAG:-b13056}"
 SD_TAG="${SD_TAG:-master-1039-290148d}"
 SD_COMMIT="${SD_TAG##*-}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -183,8 +183,8 @@ if [ "$WANT_DESKTOP" = 1 ]; then
   if [ "$OS" = Darwin ]; then
     "$ROOT/scripts/build-desktop.sh"
   elif pkg-config --exists webkit2gtk-4.1 2>/dev/null; then
-    (cd "$ROOT" && cargo build --release -p ferro64-desktop)
-    note "desktop app: target/release/ferro64-desktop"
+    "$ROOT/scripts/build-desktop.sh"
+    note "desktop app: Ferro64 is in your applications menu"
   else
     note "the desktop app needs WebKitGTK and its build files. Install them, then run this again:"
     note "  Debian/Ubuntu: sudo apt install libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libsoup-3.0-dev pkg-config build-essential"
